@@ -1,0 +1,9 @@
+pdf2image
+Pillow
+ollama
+pandas
+openpyxl
+python-dotenv
+requests
+PyMuPDF
+pytesseract
