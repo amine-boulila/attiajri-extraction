@@ -4,7 +4,12 @@ from pathlib import Path
 
 from config import OUTPUT_EXCEL_PATH, PDF_DIR, ensure_directories
 from excel import append_row_to_excel, initialize_excel_file
-from extractor import build_empty_result_row, extract_fields_from_text, get_extraction_json_path
+from extractor import (
+    build_empty_result_row,
+    extract_fields_from_text,
+    get_extraction_json_path,
+    initialize_raw_prompt_file,
+)
 from ocr import process_pdf_with_ocr
 
 
@@ -17,6 +22,8 @@ def main() -> None:
     pdf_files = find_pdfs(PDF_DIR)
 
     initialize_excel_file(OUTPUT_EXCEL_PATH)
+    raw_prompt_path = initialize_raw_prompt_file()
+    print(f"Raw Qwen prompts will be saved to: {raw_prompt_path}")
 
     if not pdf_files:
         print(f"No PDF files found in: {PDF_DIR}")

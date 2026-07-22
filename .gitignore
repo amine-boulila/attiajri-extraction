@@ -6,26 +6,26 @@ __pycache__/
 
 cmds.txt
 
-data/*
-!data/pdfs/
-!data/images/
-!data/texts/
-!data/json/
-!data/outputs/
-!data/pdfs/.gitkeep
-!data/images/.gitkeep
-!data/texts/.gitkeep
-!data/json/.gitkeep
-!data/outputs/.gitkeep
+pipeline/data/*
+!pipeline/data/pdfs/
+!pipeline/data/images/
+!pipeline/data/texts/
+!pipeline/data/json/
+!pipeline/data/outputs/
+!pipeline/data/pdfs/.gitkeep
+!pipeline/data/images/.gitkeep
+!pipeline/data/texts/.gitkeep
+!pipeline/data/json/.gitkeep
+!pipeline/data/outputs/.gitkeep
 
-data/pdfs/*
-data/images/*
-data/texts/*
-data/json/*
-data/outputs/*
+pipeline/data/pdfs/*
+pipeline/data/images/*
+pipeline/data/texts/*
+pipeline/data/json/*
+pipeline/data/outputs/*
 
-!data/pdfs/.gitkeep
-!data/images/.gitkeep
-!data/texts/.gitkeep
-!data/json/.gitkeep
-!data/outputs/.gitkeep
+!pipeline/data/pdfs/.gitkeep
+!pipeline/data/images/.gitkeep
+!pipeline/data/texts/.gitkeep
+!pipeline/data/json/.gitkeep
+!pipeline/data/outputs/.gitkeep

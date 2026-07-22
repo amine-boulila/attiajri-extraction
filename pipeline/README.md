@@ -14,7 +14,7 @@ Simple OCR + LLM extraction pipeline for scanned PDF documents.
 ## Project structure
 
 ```text
-attijari-extraction/
+pipeline/
 |-- data/
 |   |-- pdfs/
 |   |-- images/
@@ -38,6 +38,7 @@ attijari-extraction/
 Install the Python dependencies:
 
 ```bash
+cd pipeline
 pip install -r requirements.txt
 ```
 
@@ -60,7 +61,7 @@ Make sure the French and Arabic language packs are available:
 - `fra`
 - `ara`
 
-If `tesseract.exe` is not in your system `PATH`, set its full path in `.env`:
+If `tesseract.exe` is not in your system `PATH`, set its full path in `pipeline/.env`:
 
 ```env
 TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
@@ -82,7 +83,7 @@ POPPLER_PATH=C:\path\to\poppler\Library\bin
 
 ## Optional `.env`
 
-You can override the default settings with:
+You can override the default settings in `pipeline/.env` with:
 
 ```env
 OLLAMA_HOST=http://127.0.0.1:11434
@@ -106,6 +107,7 @@ Notes:
 Place scanned PDF files in `data/pdfs/`, then run:
 
 ```bash
+cd pipeline
 python src/main.py
 ```
 
@@ -118,10 +120,10 @@ python src/main.py
 
 ## Notes
 
-- The extractor now uses a hybrid approach: regex for high-confidence fields and Qwen for the rest.
+- The extractor now uses Qwen-only extraction after OCR, with parsing and normalization handled in Python.
 - Re-running the pipeline appends new rows to the Excel file instead of clearing old results.
 - Missing fields are written as `null` in the extraction step before export to Excel.
 - `Source` is filled from the PDF filename.
 - The code is intentionally simple so it is easy to modify later.
-- Each processed PDF saves a JSON file with regex candidates, field-level source decisions, the raw Qwen response, parsed JSON, and the final normalized row.
+- Each processed PDF saves a JSON file with field-level source decisions, the raw Qwen response, parsed JSON, and the final normalized row.
 - If OCR fails, the pipeline appends a row with null values and continues.
