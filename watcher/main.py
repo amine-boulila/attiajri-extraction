@@ -4,6 +4,7 @@ import logging
 
 from .config import load_settings
 from .database import create_database_engine, create_session_factory, initialize_database
+from .redis_queue import RedisQueueProducer
 from .watcher import WatcherService
 
 
@@ -25,7 +26,11 @@ def main() -> None:
     initialize_database(engine)
     session_factory = create_session_factory(engine)
 
-    service = WatcherService(settings=settings, session_factory=session_factory)
+    queue_producer = RedisQueueProducer(settings)
+    queue_producer.connect()
+    logger.info("Connected to Redis queue %s", settings.redis_queue_name)
+
+    service = WatcherService(settings=settings, session_factory=session_factory, queue_producer=queue_producer)
     service.start()
     service.run_forever()
 

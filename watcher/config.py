@@ -56,6 +56,9 @@ def _build_database_url() -> str:
 class Settings:
     watch_folder: Path
     database_url: str
+    redis_host: str
+    redis_port: int
+    redis_queue_name: str
     polling_interval_seconds: float
     file_stability_timeout_seconds: float
     file_stability_required_reads: int
@@ -69,6 +72,9 @@ def load_settings() -> Settings:
     return Settings(
         watch_folder=watch_folder,
         database_url=database_url,
+        redis_host=os.getenv("REDIS_HOST", "localhost"),
+        redis_port=_env_int("REDIS_PORT", 6379),
+        redis_queue_name=os.getenv("REDIS_QUEUE_NAME", "document_processing"),
         polling_interval_seconds=_env_float("POLLING_INTERVAL_SECONDS", 1.0),
         file_stability_timeout_seconds=_env_float("FILE_STABILITY_TIMEOUT_SECONDS", 300.0),
         file_stability_required_reads=_env_int("FILE_STABILITY_REQUIRED_READS", 2),

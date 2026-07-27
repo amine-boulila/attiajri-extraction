@@ -14,6 +14,7 @@ from watchdog.observers import Observer
 from .config import Settings
 from .database import insert_document_record, mark_document_deleted, normalize_absolute_path
 from .errors import FileNotReadyError
+from .redis_queue import RedisQueueProducer
 
 
 class PDFEventHandler(FileSystemEventHandler):
@@ -86,9 +87,15 @@ class PDFEventHandler(FileSystemEventHandler):
 
 
 class WatcherService:
-    def __init__(self, settings: Settings, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        session_factory: sessionmaker[Session],
+        queue_producer: RedisQueueProducer,
+    ) -> None:
         self._settings = settings
         self._session_factory = session_factory
+        self._queue_producer = queue_producer
         self._logger = logging.getLogger(self.__class__.__name__)
         self._observer = Observer()
         self._queue: queue.Queue[Path] = queue.Queue()
@@ -186,6 +193,8 @@ class WatcherService:
 
         if changed:
             self._logger.info("Inserted or reactivated document id=%s path=%s", document.id, document.filepath)
+            self._queue_producer.enqueue_document(document.id)
+            self._logger.info("Queued document id=%s for processing", document.id)
         else:
             self._logger.info("Duplicate document ignored path=%s", document.filepath)
 
