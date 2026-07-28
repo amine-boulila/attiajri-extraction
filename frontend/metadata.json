@@ -1,0 +1,6 @@
+{
+  "name": "Attijari Bank Document Intelligence",
+  "description": "Plateforme d'intelligence documentaire et d'extraction IA de dossiers de crédit immobilier pour Attijari Bank.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
