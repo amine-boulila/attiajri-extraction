@@ -260,6 +260,7 @@ export function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onNewExtraction={() => setActiveTab("upload")}
+        userProfile={userProfile}
       />
 
       {/* Main Content Area */}

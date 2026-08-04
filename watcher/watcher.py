@@ -9,7 +9,7 @@ from typing import Callable
 
 from sqlalchemy.orm import Session, sessionmaker
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
-from watchdog.observers import Observer
+from watchdog.observers.polling import PollingObserver
 
 from .config import Settings
 from .database import insert_document_record, mark_document_deleted, normalize_absolute_path
@@ -97,7 +97,7 @@ class WatcherService:
         self._session_factory = session_factory
         self._queue_producer = queue_producer
         self._logger = logging.getLogger(self.__class__.__name__)
-        self._observer = Observer()
+        self._observer = PollingObserver()
         self._queue: queue.Queue[Path] = queue.Queue()
         self._stop_event = threading.Event()
         self._worker_thread = threading.Thread(target=self._worker_loop, name="watcher-worker", daemon=True)

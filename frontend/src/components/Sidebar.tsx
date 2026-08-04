@@ -1,17 +1,27 @@
 import React from "react";
-import { ActiveTab } from "../types";
+import { ActiveTab, UserProfile } from "../types";
 
 interface SidebarProps {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   onNewExtraction: () => void;
+  userProfile?: UserProfile;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
   onNewExtraction,
+  userProfile,
 }) => {
+  const fullName = userProfile
+    ? `${userProfile.firstName} ${userProfile.lastName}`
+    : "Amine Mansouri";
+  const jobTitle = userProfile?.job || "Senior Risk Analyst";
+  const avatar =
+    userProfile?.avatarUrl ||
+    "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=150";
+
   return (
     <aside className="w-[260px] h-screen fixed left-0 top-0 border-r border-[#d7c3ae]/60 bg-[#f9f9fa] flex flex-col py-4 z-50 shadow-xs">
       {/* Brand Header */}
@@ -22,7 +32,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             viewBox="0 0 100 100"
             className="w-7 h-7 text-white fill-current drop-shadow-xs"
           >
-            {/* Roof icon waveform matching the logo in prompt */}
             <path d="M 10,65 L 30,35 L 45,55 L 60,35 L 75,55 L 90,35 L 90,65 Z" fill="#1a1c1d" />
             <rect x="25" y="52" width="6" height="6" fill="#f5a623" />
           </svg>
@@ -120,22 +129,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* User Footer Profile */}
       <div className="px-4 pt-3 border-t border-[#d7c3ae]/40">
-        <div className="flex items-center gap-3 p-2 rounded-xl hover:bg-[#e8e8e9] transition-colors cursor-pointer">
+        <div
+          onClick={() => setActiveTab("settings")}
+          className="flex items-center gap-3 p-2 rounded-xl hover:bg-[#e8e8e9] transition-colors cursor-pointer"
+          title="Modifier le profil dans Settings"
+        >
           <div className="w-9 h-9 rounded-full border-2 border-[#f5a623] overflow-hidden bg-slate-200 shrink-0">
             <img
-              src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=150"
-              alt="Amine Mansouri"
+              src={avatar}
+              alt={fullName}
               className="w-full h-full object-cover"
             />
           </div>
           <div className="flex-1 overflow-hidden">
-            <p className="text-xs font-bold text-[#1a1c1d] truncate">Amine Mansouri</p>
+            <p className="text-xs font-bold text-[#1a1c1d] truncate">{fullName}</p>
             <p className="text-[10px] text-[#524534] uppercase font-semibold tracking-wider truncate">
-              Risk Analyst
+              {jobTitle}
             </p>
           </div>
           <span className="material-symbols-outlined text-[#857462] text-[18px]">
-            more_vert
+            settings
           </span>
         </div>
       </div>

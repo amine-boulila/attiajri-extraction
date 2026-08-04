@@ -1,0 +1,452 @@
+# =============================================================================
+# docker-compose.yml — Attijari Extraction Stack
+#
+# Services:
+#   postgres   — PostgreSQL 16 database
+#   redis      — Redis 7 job queue
+#   backend    — FastAPI REST + WebSocket API  (document_service/)
+#   watcher    — PDF folder watcher            (watcher/)
+#   worker     — OCR + Ollama processing       (worker/ + pipeline/)
+#   frontend   — Vite + Express dev server     (frontend/)
+#
+# Ollama is intentionally excluded — it runs on your host machine.
+# The worker reaches it via http://host.docker.internal:11434
+#
+# Usage:
+#   docker compose up --build          # build and start everything
+#   docker compose up --build backend  # rebuild only one service
+#   docker compose logs -f worker      # follow a service's logs
+#   docker compose down -v             # stop and delete volumes
+# =============================================================================
+
+name: attijari-extraction
+
+# =============================================================================
+# STEP 5 — NETWORKING
+#
+# All services are attached to one custom bridge network: attijari_network.
+# On a user-defined bridge network, Docker provides automatic DNS resolution:
+# each container is reachable from any other container using its service name.
+#
+#   backend   → reachable as "backend"   on port 8001
+#   postgres  → reachable as "postgres"  on port 5432
+#   redis     → reachable as "redis"     on port 6379
+#   frontend  → reachable as "frontend"  on port 3000
+#
+# Ports listed under `ports:` are published to the HOST so your browser
+# and local tools can reach them. Container-to-container traffic stays
+# internal and never needs to be published.
+# =============================================================================
+
+networks:
+  attijari_network:
+    driver: bridge          # standard bridge network (default driver)
+    name: attijari_network  # explicit name so it does not get a random prefix
+
+
+# =============================================================================
+# STEP 7 — PERSISTENT VOLUMES
+#
+# Named volumes are managed by Docker and persist across container restarts.
+# Unlike bind mounts, their data survives `docker compose down` (but not `down -v`).
+#
+#   postgres_data  → PostgreSQL data files (tables, indexes, WAL)
+#   redis_data     → Redis AOF persistence file (replays queue after restart)
+#   pdf_uploads    → PDFs shared between watcher and worker (CRITICAL shared volume)
+#   logs           → shared log directory for backend, watcher, and worker
+# =============================================================================
+
+volumes:
+  postgres_data:
+    name: attijari_postgres_data
+  redis_data:
+    name: attijari_redis_data
+  pdf_uploads:
+    # This volume is the bridge between watcher and worker.
+    # watcher writes:  /app/incoming/my-doc.pdf  AND stores that path in DB
+    # worker reads:    /app/incoming/my-doc.pdf  (path comes from DB record)
+    # Both mount this volume at the SAME container path: /app/incoming
+    name: attijari_pdf_uploads
+  logs:
+    name: attijari_logs
+
+
+services:
+
+  # ===========================================================================
+  # POSTGRES
+  # ===========================================================================
+  postgres:
+    image: postgres:16-alpine
+    # alpine variant is significantly smaller than the default debian-based image.
+    # postgres:16 is the latest stable major version.
+
+    container_name: attijari_postgres
+    restart: unless-stopped
+    # unless-stopped: restart automatically on crash or Docker daemon restart,
+    # but stay stopped if manually stopped with `docker compose stop`.
+
+    # STEP 6 — ENVIRONMENT VARIABLES (postgres)
+    # These are official postgres image variables consumed at first startup
+    # to create the database and superuser.
+    # ${VAR:-default} reads from the root .env, falling back to "default"
+    # if the variable is not set.
+    environment:
+      POSTGRES_USER:     ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB:       ${POSTGRES_DB:-attijari_docs}
+      PGDATA:            /var/lib/postgresql/data/pgdata
+      # PGDATA sub-directory avoids a known issue where postgres refuses to
+      # start if the data directory is not empty (e.g., after a volume is reused).
+
+    # STEP 7 — VOLUMES (postgres)
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # All database files (tables, WAL, indexes) are stored in the named volume.
+      # Data survives container restarts and image rebuilds.
+
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+      # Published so you can connect from DBeaver, psql, or any local tool.
+      # Format: "HOST_PORT:CONTAINER_PORT"
+
+    networks:
+      - attijari_network
+
+    # STEP 8 — HEALTH CHECK (postgres)
+    # pg_isready is the official PostgreSQL readiness probe tool.
+    # It checks whether the server is ready to accept connections.
+    # -U specifies the user to connect as.
+    # -d specifies the database to check.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-attijari_docs}"]
+      interval:     10s   # run the check every 10 seconds
+      timeout:       5s   # fail the check if it takes longer than 5 seconds
+      retries:        5   # mark unhealthy after 5 consecutive failures
+      start_period:  30s  # do not count failures in the first 30s (startup grace period)
+
+
+  # ===========================================================================
+  # REDIS
+  # ===========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: attijari_redis
+    restart: unless-stopped
+
+    # Override the default redis command to enable AOF persistence.
+    # --appendonly yes:       turn on Append-Only File persistence
+    # --appendfsync everysec: fsync to disk every second (balance between
+    #                         performance and durability)
+    # Without this, a Redis restart would lose all queued jobs.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+
+    # STEP 7 — VOLUMES (redis)
+    volumes:
+      - redis_data:/data
+      # Redis writes the AOF file to /data by default (configured in redis.conf).
+      # The named volume ensures the queue survives restarts.
+
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+
+    networks:
+      - attijari_network
+
+    # STEP 8 — HEALTH CHECK (redis)
+    # redis-cli ping sends a PING command to the Redis server.
+    # Redis responds with PONG if it is alive and accepting commands.
+    healthcheck:
+      test:         ["CMD", "redis-cli", "ping"]
+      interval:     10s
+      timeout:       5s
+      retries:        5
+      start_period:  10s
+
+
+  # ===========================================================================
+  # BACKEND — document_service (FastAPI REST + WebSocket)
+  # ===========================================================================
+  backend:
+    build:
+      context: ./document_service
+      # context: the directory sent to the Docker daemon as the build context.
+      # Only files inside this directory can be referenced by COPY instructions.
+      dockerfile: Dockerfile
+
+    container_name: attijari_backend
+    restart: unless-stopped
+
+    # STEP 6 — ENVIRONMENT VARIABLES (backend)
+    # These override any values in document_service/.env because Docker injects
+    # `environment:` keys as real OS environment variables, which pydantic-settings
+    # reads with higher priority than .env files.
+    environment:
+      # Build the DATABASE_URL using shared variables from the root .env.
+      # Using the service name "postgres" (not localhost) because containers
+      # communicate via Docker's internal DNS on attijari_network.
+      DATABASE_URL: >-
+        postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-attijari_docs}
+
+      APP_NAME:    "Document Service"
+      APP_VERSION: "1.0.0"
+      APP_ENV:     development
+      LOG_LEVEL:   ${LOG_LEVEL:-INFO}
+
+      # PostgreSQL LISTEN/NOTIFY channel (used by the WebSocket event listener).
+      # Must match the channel name used by the database trigger or worker NOTIFY.
+      POSTGRES_DOCUMENT_EVENTS_CHANNEL: document_events
+
+    # STEP 7 — VOLUMES (backend)
+    volumes:
+      # Bind mount: mount the host source directory over the container's /app.
+      # Any file edit on your host is instantly visible inside the container.
+      # uvicorn --reload detects .py changes and restarts the server automatically.
+      - ./document_service:/app
+
+      # Shared log volume — write logs here if you add file logging later.
+      - logs:/app/logs
+
+    ports:
+      - "8001:8001"
+      # Published so your browser and other local tools can reach the API.
+      # Frontend proxies /api and /ws to this port (configured in vite.config.ts).
+
+    networks:
+      - attijari_network
+
+    # STEP 8 — HEALTH CHECK (backend)
+    # FastAPI auto-generates /openapi.json at startup.
+    # We use Python's built-in urllib (no curl/wget needed in slim images)
+    # to issue an HTTP GET request and raise an error if it fails.
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - >-
+          python -c
+          "import urllib.request; urllib.request.urlopen('http://localhost:8001/openapi.json', timeout=5)"
+      interval:     15s
+      timeout:      10s
+      retries:       5
+      start_period:  40s
+      # start_period is generous because the FastAPI app starts the PostgreSQL
+      # LISTEN/NOTIFY listener at startup, which adds a few seconds.
+
+    # STEP 9 — STARTUP ORDER (backend)
+    # condition: service_healthy means Docker waits until postgres passes its
+    # health check before starting backend. This prevents "connection refused"
+    # errors on startup when the DB is not yet accepting connections.
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    # NOTE: Run database migrations before first start (or after schema changes):
+    #   docker compose exec backend alembic upgrade head
+
+
+  # ===========================================================================
+  # WATCHER — PDF folder monitor + Redis job producer
+  # ===========================================================================
+  watcher:
+    build:
+      context: ./watcher
+      dockerfile: Dockerfile
+
+    container_name: attijari_watcher
+    restart: unless-stopped
+
+    # STEP 6 — ENVIRONMENT VARIABLES (watcher)
+    environment:
+      # The folder to monitor for new PDF files.
+      # Must match the container path where pdf_uploads is mounted.
+      WATCH_FOLDER: /app/incoming
+
+      # DATABASE_URL uses the "postgres" service name (Docker DNS).
+      DATABASE_URL: >-
+        postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-attijari_docs}
+
+      # Redis connection — use service name "redis" not "localhost".
+      REDIS_HOST:       redis
+      REDIS_PORT:       6379
+      REDIS_QUEUE_NAME: ${REDIS_QUEUE_NAME:-document_processing}
+
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+      # Tuning: how often to poll file stability and how long to wait.
+      POLLING_INTERVAL_SECONDS:       "1.0"
+      FILE_STABILITY_TIMEOUT_SECONDS: "300.0"
+      FILE_STABILITY_REQUIRED_READS:  "2"
+
+    # STEP 7 — VOLUMES (watcher)
+    volumes:
+      # Bind mount watcher code
+      - ./watcher:/app/watcher
+
+      # Direct bind mount to Windows host folder so dropped files trigger watchdog
+      - ./watcher/incoming:/app/incoming
+
+      - logs:/app/logs
+
+    networks:
+      - attijari_network
+
+    # STEP 9 — STARTUP ORDER (watcher)
+    # Watcher must wait for both postgres (to insert document records) and
+    # redis (to push job payloads) to be healthy before starting.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    # Dev tip: to auto-restart watcher on code changes, override the command:
+    # command: >
+    #   watchmedo auto-restart
+    #     --directory=/app/watcher
+    #     --pattern=*.py
+    #     --recursive
+    #     -- python -m watcher.main
+
+
+  # ===========================================================================
+  # WORKER — OCR + Ollama processing + PostgreSQL result writer
+  # ===========================================================================
+  worker:
+    build:
+      # IMPORTANT: build context is the REPOSITORY ROOT, not worker/.
+      # This is required because the Dockerfile COPYs both worker/ and pipeline/.
+      context: .
+      dockerfile: worker/Dockerfile
+
+    container_name: attijari_worker
+    restart: unless-stopped
+
+    # STEP 6 — ENVIRONMENT VARIABLES (worker)
+    environment:
+      # DATABASE_URL uses the "postgres" service name.
+      DATABASE_URL: >-
+        postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-attijari_docs}
+
+      # Redis connection.
+      REDIS_HOST:       redis
+      REDIS_PORT:       6379
+      REDIS_QUEUE_NAME: ${REDIS_QUEUE_NAME:-document_processing}
+
+      # ── Ollama (runs on HOST, not in Docker) ──────────────────────────────
+      # host.docker.internal is a DNS name that resolves to the host machine's
+      # IP address from inside a Docker container.
+      # On Windows/Mac (Docker Desktop): works automatically.
+      # On Linux: requires the extra_hosts entry below (host-gateway).
+      OLLAMA_HOST:             http://host.docker.internal:11434
+      OLLAMA_MODEL:            ${OLLAMA_MODEL:-qwen3-attijari-v5}
+      OLLAMA_TIMEOUT_SECONDS:  "120"
+      OLLAMA_TEMPERATURE:      "0"
+
+      # ── OCR settings (from pipeline/.env) ────────────────────────────────
+      OCR_LANGUAGES:               fra+ara
+      TESSERACT_CONFIG:            "--oem 3 --psm 6"
+      OCR_PREPROCESSING_ENABLED:   "true"
+      OCR_AUTO_ROTATE_ENABLED:     "true"
+      OCR_DESKEW_ENABLED:          "true"
+      OCR_CONTRAST_ENABLED:        "true"
+      OCR_DENOISE_ENABLED:         "true"
+      OCR_THRESHOLD_ENABLED:       "false"
+      OCR_SAVE_PREPROCESSED_IMAGES: "false"
+
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+    # STEP 7 — VOLUMES (worker)
+    volumes:
+      # Bind mount worker source for hot reload.
+      - ./worker:/app/worker
+      # Bind mount pipeline source for hot reload.
+      - ./pipeline:/app/pipeline
+
+      # Shared bind mount: worker reads PDFs from the exact same host path as watcher
+      - ./watcher/incoming:/app/incoming
+
+      - logs:/app/logs
+
+    networks:
+      - attijari_network
+
+    # STEP 5 — NETWORKING (Ollama on host)
+    # extra_hosts adds entries to the container's /etc/hosts file.
+    # "host.docker.internal:host-gateway" maps the hostname to the special
+    # Docker "host-gateway" IP which resolves to the host machine on Linux.
+    # On Windows/Mac this entry is harmless (Docker Desktop handles it natively).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    # STEP 9 — STARTUP ORDER (worker)
+    # Worker must wait for postgres (to read/write document records) and
+    # redis (to receive job payloads via BLPOP) to be healthy.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    # Dev hot reload: uncomment to auto-restart worker when .py files change.
+    # watchmedo is installed in the worker image (added in worker/Dockerfile).
+    # command: >
+    #   watchmedo auto-restart
+    #     --directory=/app/worker
+    #     --directory=/app/pipeline
+    #     --pattern=*.py
+    #     --recursive
+    #     -- python worker/app/worker.py
+
+
+  # ===========================================================================
+  # FRONTEND — Vite + Express dev server
+  # ===========================================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    container_name: attijari_frontend
+    restart: unless-stopped
+
+    # STEP 6 — ENVIRONMENT VARIABLES (frontend)
+    environment:
+      NODE_ENV: development
+      # GEMINI_API_KEY is read from frontend/.env via env_file below.
+      # It is not listed here to avoid committing secrets.
+
+    # Load frontend-specific secrets (GEMINI_API_KEY) from the local .env file.
+    # This variable is needed by server.ts at runtime.
+    env_file:
+      - ./frontend/.env
+
+    # STEP 7 — VOLUMES (frontend)
+    volumes:
+      # Bind mount: every file change on the host is immediately visible
+      # in the container, triggering Vite's HMR (Hot Module Replacement).
+      - ./frontend:/app
+
+      # Anonymous volume trick for node_modules:
+      # The bind mount above would overlay /app entirely, hiding the
+      # node_modules installed inside the image. This anonymous volume
+      # at /app/node_modules "shadows" that path, keeping the container's
+      # node_modules intact even though /app is bind-mounted.
+      # Without this, the container would look for node_modules on the host
+      # (which may be missing, Windows-incompatible, or have wrong binaries).
+      - /app/node_modules
+
+    ports:
+      - "3000:3000"
+      # Your browser connects here: http://localhost:3000
+
+    networks:
+      - attijari_network
+
+    # STEP 9 — STARTUP ORDER (frontend)
+    # Frontend waits until the backend container has started.
+    # We use service_started (not service_healthy) here because the frontend
+    # can start rendering before the backend is fully ready — it handles
+    # API errors gracefully in the UI.
+    depends_on:
+      backend:
+        condition: service_started

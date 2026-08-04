@@ -52,12 +52,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setTimeout(() => setSavedNotification(false), 3500);
   };
 
-  const profileJsonOutput = JSON.stringify(
-    { firstName, lastName, job, avatarUrl },
-    null,
-    2
-  );
-
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
@@ -65,14 +59,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           Paramètres du Profil Utilisateur
         </h2>
         <p className="text-sm text-[#524534] mt-0.5">
-          Modifiez vos informations personnelles, poste et photo de profil. Les données sont stockées au format JSON.
+          Modifiez vos informations personnelles, poste et photo de profil. Les données sont sauvegardées en local.
         </p>
       </div>
 
       {savedNotification && (
         <div className="bg-emerald-100 text-emerald-800 p-4 rounded-xl text-xs font-bold flex items-center gap-2 border border-emerald-300 animate-slideDown">
           <span className="material-symbols-outlined text-[20px]">check_circle</span>
-          <span>Profil utilisateur mis à jour et enregistré au format JSON dans localStorage !</span>
+          <span>Profil utilisateur mis à jour et enregistré avec succès !</span>
         </div>
       )}
 
@@ -87,7 +81,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Informations du Compte
             </h3>
             <p className="text-xs text-[#524534]">
-              Ces informations apparaissent dans l'en-tête de l'application et sur vos validations.
+              Ces informations apparaissent dans la barre latérale et l'en-tête de l'application.
             </p>
           </div>
         </div>
@@ -216,22 +210,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className="w-full bg-[#f3f3f4] border border-[#d7c3ae] rounded-xl px-3.5 py-2.5 text-xs font-mono text-[#1a1c1d] focus:outline-none focus:ring-2 focus:ring-[#835500]/20 focus:border-[#835500]"
           />
         </div>
-
-        {/* JSON Preview Box */}
-        <div className="pt-2">
-          <div className="flex justify-between items-center mb-1.5">
-            <label className="text-[11px] font-bold text-[#524534] uppercase tracking-wider flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px] text-[#835500]">code</span>
-              <span>Aperçu du Format JSON Stocké (localStorage)</span>
-            </label>
-            <span className="text-[10px] font-mono text-[#835500] font-bold bg-[#f5a623]/10 px-2 py-0.5 rounded">
-              JSON Format
-            </span>
-          </div>
-          <pre className="bg-[#1a1c1d] text-emerald-400 p-4 rounded-xl text-xs font-mono overflow-x-auto shadow-inner border border-[#d7c3ae]/30">
-            {profileJsonOutput}
-          </pre>
-        </div>
       </div>
 
       <div className="flex justify-end pt-2">
@@ -240,7 +218,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           className="brand-gradient text-white px-6 py-3 rounded-xl font-bold text-xs shadow-md hover:brightness-95 active:scale-[0.98] transition-all cursor-pointer flex items-center gap-2"
         >
           <span className="material-symbols-outlined text-[18px]">save</span>
-          <span>Enregistrer le Profil Utilisateur (JSON)</span>
+          <span>Enregistrer les Modifications</span>
         </button>
       </div>
     </div>

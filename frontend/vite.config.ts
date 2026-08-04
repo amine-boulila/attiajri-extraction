@@ -47,12 +47,12 @@ export default defineConfig(() => {
       host: 'localhost',
       proxy: {
         '/api': {
-          target: 'http://localhost:8000',
+          target: process.env.BACKEND_URL || 'http://backend:8001',
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/api/, ''),
         },
         '/ws': {
-          target: 'ws://localhost:8000',
+          target: process.env.BACKEND_WS_URL || 'ws://backend:8001',
           ws: true,
         },
       },
