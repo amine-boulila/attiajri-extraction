@@ -6,6 +6,8 @@ interface SidebarProps {
   setActiveTab: (tab: ActiveTab) => void;
   onNewExtraction: () => void;
   userProfile?: UserProfile;
+  isOpen?: boolean;
+  onToggle?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -13,37 +15,55 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setActiveTab,
   onNewExtraction,
   userProfile,
+  isOpen = true,
+  onToggle,
 }) => {
   const fullName = userProfile
     ? `${userProfile.firstName} ${userProfile.lastName}`
-    : "Amine Mansouri";
-  const jobTitle = userProfile?.job || "Senior Risk Analyst";
+    : "Amine Boulila";
+  const jobTitle = userProfile?.job || "Ai Intern";
   const avatar =
     userProfile?.avatarUrl ||
-    "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=150";
+    "https://media.licdn.com/dms/image/v2/D4E03AQF8BEpdUWjbSQ/profile-displayphoto-shrink_800_800/profile-displayphoto-shrink_800_800/0/1730918701211?e=1787788800&v=beta&t=kMu79VRNrqFP7JH-H8GUOnyVemNrzL_EHGWYJIjOA7c";
 
   return (
-    <aside className="w-[260px] h-screen fixed left-0 top-0 border-r border-[#d7c3ae]/60 bg-[#f9f9fa] flex flex-col py-4 z-50 shadow-xs">
-      {/* Brand Header */}
-      <div className="px-6 mb-6 flex items-center gap-3">
-        {/* Attijari Bank SVG Logo Icon */}
-        <div className="w-10 h-10 rounded-lg brand-gradient flex items-center justify-center shadow-xs shrink-0 relative overflow-hidden">
-          <svg
-            viewBox="0 0 100 100"
-            className="w-7 h-7 text-white fill-current drop-shadow-xs"
+    <aside
+      className={`w-[260px] h-screen fixed left-0 top-0 border-r border-[#d7c3ae]/60 bg-[#f9f9fa] flex flex-col py-4 z-50 shadow-xs transition-transform duration-300 ease-in-out ${
+        isOpen ? "translate-x-0" : "-translate-x-full"
+      }`}
+    >
+      {/* Brand Header & Hide Sidebar Toggle */}
+      <div className="px-6 mb-6 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          {/* Attijari Bank SVG Logo Icon */}
+          <div className="w-10 h-10 rounded-lg brand-gradient flex items-center justify-center shadow-xs shrink-0 relative overflow-hidden">
+            <svg
+              viewBox="0 0 100 100"
+              className="w-7 h-7 text-white fill-current drop-shadow-xs"
+            >
+              <path d="M 10,65 L 30,35 L 45,55 L 60,35 L 75,55 L 90,35 L 90,65 Z" fill="#1a1c1d" />
+              <rect x="25" y="52" width="6" height="6" fill="#f5a623" />
+            </svg>
+          </div>
+          <div className="overflow-hidden">
+            <h1 className="font-display font-black text-[18px] leading-tight uppercase tracking-tight brand-text-gradient">
+              Attijari Bank
+            </h1>
+            <p className="font-sans text-[10px] text-[#524534] font-semibold uppercase tracking-widest">
+              Document Intelligence
+            </p>
+          </div>
+        </div>
+
+        {onToggle && (
+          <button
+            onClick={onToggle}
+            className="p-1.5 rounded-lg text-[#524534] hover:text-[#1a1c1d] hover:bg-[#e2e2e3]/60 transition-colors cursor-pointer"
+            title="Masquer le menu latéral"
           >
-            <path d="M 10,65 L 30,35 L 45,55 L 60,35 L 75,55 L 90,35 L 90,65 Z" fill="#1a1c1d" />
-            <rect x="25" y="52" width="6" height="6" fill="#f5a623" />
-          </svg>
-        </div>
-        <div className="overflow-hidden">
-          <h1 className="font-display font-black text-[18px] leading-tight uppercase tracking-tight brand-text-gradient">
-            Attijari Bank
-          </h1>
-          <p className="font-sans text-[10px] text-[#524534] font-semibold uppercase tracking-widest">
-            Document Intelligence
-          </p>
-        </div>
+            <span className="material-symbols-outlined text-[20px]">menu_open</span>
+          </button>
+        )}
       </div>
 
       {/* Primary Navigation */}

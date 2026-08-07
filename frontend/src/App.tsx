@@ -7,7 +7,6 @@ import { HistoryView } from "./components/HistoryView";
 import { ReviewView } from "./components/ReviewView";
 import { SettingsView } from "./components/SettingsView";
 import { ReleaseNotesModal } from "./components/ReleaseNotesModal";
-import { INITIAL_DOSSIERS } from "./mockData";
 import {
   Dossier,
   ActiveTab,
@@ -27,15 +26,19 @@ import {
 import { useDocumentWebSocket } from "./hooks/useDocumentWebSocket";
 
 export function App() {
-  const [dossiers, setDossiers] = useState<Dossier[]>(INITIAL_DOSSIERS);
+  const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [statistics, setStatistics] = useState<BackendStatistics | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [activeTab, setActiveTabState] = useState<ActiveTab>("dashboard");
-  const [selectedDossier, setSelectedDossier] = useState<Dossier>(
-    INITIAL_DOSSIERS[INITIAL_DOSSIERS.length - 1]
-  );
+  const [selectedDossier, setSelectedDossier] = useState<Dossier | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isReleaseNotesOpen, setIsReleaseNotesOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarOpen((prev) => !prev);
+  }, []);
 
   // User profile state initialized from localStorage JSON
   const [userProfile, setUserProfile] = useState<UserProfile>(getUserProfileFromStorage);
@@ -70,6 +73,7 @@ export function App() {
     currentFilter?: BackendDocumentStatus,
     currentQuery?: string
   ) => {
+    setIsLoading(true);
     try {
       const [docsResponse, statsResponse] = await Promise.all([
         fetchBackendDocuments({
@@ -90,11 +94,16 @@ export function App() {
       if (docsResponse.items) {
         const fetchedDossiers = docsResponse.items.map(backendDocumentToDossier);
         setDossiers(fetchedDossiers);
+        if (fetchedDossiers.length > 0 && !selectedDossier) {
+          setSelectedDossier(fetchedDossiers[0]);
+        }
       }
     } catch (err) {
-      console.warn("[App] Document Service REST API offline; using local state fallback.");
+      console.warn("[App] Could not fetch documents from backend REST API:", err);
+    } finally {
+      setIsLoading(false);
     }
-  }, []);
+  }, [selectedDossier]);
 
   // Debounced search & status filter live trigger (400ms after user stops typing)
   useEffect(() => {
@@ -158,7 +167,10 @@ export function App() {
       const newDossier = backendDocumentToDossier(eventData.document);
       setDossiers((prev) => {
         const exists = prev.some((d) => d.backendId === eventData.document.id);
-        return exists ? prev : [newDossier, ...prev];
+        if (exists) {
+          return prev.map((d) => (d.backendId === eventData.document.id ? newDossier : d));
+        }
+        return [newDossier, ...prev];
       });
 
       const newNotif: AppNotification = {
@@ -179,7 +191,7 @@ export function App() {
         prev.map((d) => (d.backendId === eventData.document.id ? updatedDossier : d))
       );
       setSelectedDossier((prev) =>
-        prev.backendId === eventData.document.id ? updatedDossier : prev
+        prev?.backendId === eventData.document.id ? updatedDossier : prev
       );
 
       const newNotif: AppNotification = {
@@ -209,6 +221,20 @@ export function App() {
       fetchBackendStatistics().then(setStatistics).catch(() => {});
     }
   }, []);
+
+  // Polling fallback every 4s whenever a document is pending/processing
+  useEffect(() => {
+    const hasActiveJob = dossiers.some(
+      (d) => d.backendStatus === "pending" || d.backendStatus === "processing"
+    );
+    if (!hasActiveJob) return;
+
+    const interval = setInterval(() => {
+      loadBackendData(currentPage, statusFilter, searchQuery);
+    }, 4000);
+
+    return () => clearInterval(interval);
+  }, [dossiers, currentPage, statusFilter, searchQuery, loadBackendData]);
 
   const { isConnected } = useDocumentWebSocket({
     onEvent: handleWebSocketEvent,
@@ -261,10 +287,16 @@ export function App() {
         setActiveTab={setActiveTab}
         onNewExtraction={() => setActiveTab("upload")}
         userProfile={userProfile}
+        isOpen={isSidebarOpen}
+        onToggle={toggleSidebar}
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 ml-[260px] pt-20 px-8 pb-12 transition-all">
+      <div
+        className={`flex-1 pt-20 px-8 pb-12 transition-all duration-300 ease-in-out ${
+          isSidebarOpen ? "ml-[260px]" : "ml-0"
+        }`}
+      >
         {/* Top Floating Header */}
         <Header
           searchQuery={searchQuery}
@@ -274,6 +306,8 @@ export function App() {
           onMarkAllRead={handleMarkAllRead}
           onClearNotifications={handleClearNotifications}
           onSelectNotificationDoc={handleSelectDossierById}
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={toggleSidebar}
         />
 
         {/* Dynamic View Routing */}
@@ -283,9 +317,11 @@ export function App() {
               dossiers={dossiers}
               statistics={statistics}
               isConnected={isConnected}
+              isLoading={isLoading}
               onSelectDossier={handleSelectDossier}
               onOpenReleaseNotes={() => setIsReleaseNotesOpen(true)}
               onViewAllDocuments={() => setActiveTab("documents")}
+              onNavigateToUpload={() => setActiveTab("upload")}
             />
           )}
 
@@ -299,6 +335,7 @@ export function App() {
           {activeTab === "documents" && (
             <HistoryView
               dossiers={dossiers}
+              isLoading={isLoading}
               onSelectDossier={handleSelectDossier}
               onNewExtraction={() => setActiveTab("upload")}
               searchQuery={searchQuery}

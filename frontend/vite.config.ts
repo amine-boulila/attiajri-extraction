@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'fs';
-import { defineConfig, Plugin } from 'vite';
+import { defineConfig, loadEnv, Plugin } from 'vite';
 
 function serveIncomingPdfsPlugin(): Plugin {
   return {
@@ -13,28 +13,44 @@ function serveIncomingPdfsPlugin(): Plugin {
         const cleanName = decodeURIComponent(rawUrl.split('?')[0].split('#')[0]).replace(/^\//, '');
         if (!cleanName) return next();
 
-        const incomingDir = path.resolve(__dirname, '../watcher/incoming');
         const filenameOnly = path.basename(cleanName);
-        let filePath = path.join(incomingDir, cleanName);
+        const candidateDirs = [
+          path.resolve(__dirname, '../watcher/incoming'),
+          path.resolve(__dirname, 'watcher/incoming'),
+          path.resolve(process.cwd(), '../watcher/incoming'),
+          path.resolve(process.cwd(), 'watcher/incoming'),
+          '/app/incoming',
+          '/watcher/incoming',
+          '/app/watcher/incoming',
+        ];
 
-        if (!fs.existsSync(filePath)) {
-          filePath = path.join(incomingDir, filenameOnly);
+        let targetPath: string | null = null;
+        for (const dir of candidateDirs) {
+          const fullPath = path.join(dir, filenameOnly);
+          if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+            targetPath = fullPath;
+            break;
+          }
         }
 
-        if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+        if (targetPath) {
           res.setHeader('Content-Type', 'application/pdf');
           res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(filenameOnly)}"`);
-          fs.createReadStream(filePath).pipe(res);
+          fs.createReadStream(targetPath).pipe(res);
         } else {
           res.statusCode = 404;
-          res.end('PDF file not found in watcher/incoming/');
+          res.end(`PDF file "${filenameOnly}" not found in watcher/incoming/`);
         }
       });
     },
   };
 }
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  const backendUrl = env.BACKEND_URL || process.env.BACKEND_URL || 'http://localhost:8000';
+  const backendWsUrl = env.BACKEND_WS_URL || process.env.BACKEND_WS_URL || 'ws://localhost:8000';
+
   return {
     plugins: [react(), tailwindcss(), serveIncomingPdfsPlugin()],
     resolve: {
@@ -47,12 +63,12 @@ export default defineConfig(() => {
       host: 'localhost',
       proxy: {
         '/api': {
-          target: process.env.BACKEND_URL || 'http://backend:8001',
+          target: backendUrl,
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/api/, ''),
         },
         '/ws': {
-          target: process.env.BACKEND_WS_URL || 'ws://backend:8001',
+          target: backendWsUrl,
           ws: true,
         },
       },

@@ -85,6 +85,46 @@ docker compose build
 
 ---
 
+### 2b. Push Images to Docker Hub
+
+To push your custom-built images (`backend`, `watcher`, `worker`, `frontend`) to Docker Hub:
+
+1. **Set your Docker Hub username in `.env`**:
+   ```env
+   DOCKER_HUB_USER=your_dockerhub_username
+   IMAGE_TAG=latest
+   ```
+
+2. **Authenticate with Docker Hub**:
+   ```bash
+   docker login
+   ```
+
+3. **Build & Tag Images**:
+   ```bash
+   docker compose build
+   ```
+   This generates the following images:
+   * `your_dockerhub_username/attijari-backend:latest`
+   * `your_dockerhub_username/attijari-watcher:latest`
+   * `your_dockerhub_username/attijari-worker:latest`
+   * `your_dockerhub_username/attijari-frontend:latest`
+
+4. **Push Images to Docker Hub**:
+   ```bash
+   docker compose push
+   ```
+   Or push individual images:
+   ```bash
+   docker push your_dockerhub_username/attijari-backend:latest
+   docker push your_dockerhub_username/attijari-watcher:latest
+   docker push your_dockerhub_username/attijari-worker:latest
+   docker push your_dockerhub_username/attijari-frontend:latest
+   ```
+
+
+---
+
 ### 3. Initialize Database Schema (First Run Only)
 Start the PostgreSQL container and run the Alembic database migrations:
 

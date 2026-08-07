@@ -5,18 +5,22 @@ interface DashboardViewProps {
   dossiers: Dossier[];
   statistics?: BackendStatistics | null;
   isConnected?: boolean;
+  isLoading?: boolean;
   onSelectDossier: (dossier: Dossier) => void;
   onOpenReleaseNotes: () => void;
   onViewAllDocuments: () => void;
+  onNavigateToUpload?: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   dossiers,
   statistics,
   isConnected,
+  isLoading = false,
   onSelectDossier,
   onOpenReleaseNotes,
   onViewAllDocuments,
+  onNavigateToUpload,
 }) => {
   const recentDossiers = dossiers.slice(0, 5);
 
@@ -57,20 +61,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
           <p className="text-sm text-[#524534]">
-            Supervision du traitement et de l'extraction documentaire en temps réel via <code className="text-[11px] bg-[#f3f3f4] px-1.5 py-0.5 rounded text-[#835500]">http://localhost:8000/statistics</code>.
+            Supervision du traitement et de l'extraction documentaire en temps réel.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <button className="px-4 py-2 border border-[#d7c3ae] bg-white rounded-xl text-xs font-semibold text-[#1a1c1d] flex items-center gap-2 hover:bg-[#f3f3f4] transition-colors shadow-2xs">
+          <div className="px-4 py-2 border border-[#d7c3ae] bg-white rounded-xl text-xs font-semibold text-[#1a1c1d] flex items-center gap-2 shadow-2xs">
             <span className="material-symbols-outlined text-[18px] text-[#835500]">
               calendar_today
             </span>
-            <span>Vue Temps Réel API</span>
-            <span className="material-symbols-outlined text-[16px] text-[#857462]">
-              keyboard_arrow_down
-            </span>
-          </button>
+            <span>Vue Temps Réel</span>
+          </div>
         </div>
       </div>
 
@@ -166,10 +167,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="p-5 border-b border-[#d7c3ae]/50 flex justify-between items-center bg-white">
             <div>
               <h4 className="font-display text-lg font-bold text-[#1a1c1d]">
-                Activité Récente (En Temps Réel)
+                Activité Récente
               </h4>
               <p className="text-xs text-[#524534]">
-                Mise à jour automatique par PostgreSQL LISTEN/NOTIFY via Document API
+                Mise à jour automatique en temps réel
               </p>
             </div>
             <button
@@ -181,75 +182,106 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-[#f3f3f4]">
-                <tr>
-                  <th className="px-5 py-3 text-[11px] font-bold text-[#524534] uppercase tracking-wider">
-                    ID DB
-                  </th>
-                  <th className="px-5 py-3 text-[11px] font-bold text-[#524534] uppercase tracking-wider">
-                    Nom du Document (Filename)
-                  </th>
-                  <th className="px-5 py-3 text-[11px] font-bold text-[#524534] uppercase tracking-wider">
-                    Statut
-                  </th>
-                  <th className="px-5 py-3 text-[11px] font-bold text-[#524534] uppercase tracking-wider">
-                    Date
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e2e2e3]">
-                {recentDossiers.map((dossier) => (
-                  <tr
-                    key={dossier.id}
-                    onClick={() => onSelectDossier(dossier)}
-                    className="hover:bg-[#f3f3f4] transition-colors cursor-pointer group"
-                  >
-                    <td className="px-5 py-4 text-xs font-bold text-[#835500] group-hover:underline">
-                      #{dossier.backendId || dossier.id.replace("#DOC-", "")}
-                    </td>
-                    <td className="px-5 py-4 text-xs font-semibold text-[#1a1c1d] group-hover:text-[#835500]">
-                      <div className="flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[16px] text-[#835500]">description</span>
-                        <span>{dossier.filename || dossier.borrowerName}</span>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      {dossier.status === "VALIDATED" && (
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase tracking-wider">
-                          DONE
-                        </span>
-                      )}
-                      {dossier.status === "PENDING REVIEW" && (
-                        <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase tracking-wider">
-                          PENDING
-                        </span>
-                      )}
-                      {dossier.status === "EXTRACTED" && (
-                        <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold uppercase tracking-wider">
-                          EXTRAIT
-                        </span>
-                      )}
-                      {dossier.status === "OCR IN PROGRESS" && (
-                        <span className="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold uppercase tracking-wider animate-pulse">
-                          PROCESSING...
-                        </span>
-                      )}
-                      {dossier.status === "CRITICAL ERROR" && (
-                        <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold uppercase tracking-wider">
-                          FAILED
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-4 text-xs text-[#524534]">
-                      {dossier.dateProcessed}
-                    </td>
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center p-12 text-center space-y-3">
+              <div className="relative w-12 h-12 flex items-center justify-center">
+                <div className="absolute inset-0 rounded-full border-4 border-[#f5a623]/20 border-t-[#835500] animate-spin" />
+                <span className="material-symbols-outlined text-[#835500] text-[20px]">sync</span>
+              </div>
+              <p className="text-xs font-bold text-[#1a1c1d]">Chargement des documents depuis PostgreSQL...</p>
+            </div>
+          ) : recentDossiers.length === 0 ? (
+            <div className="flex flex-col items-center justify-center p-12 text-center space-y-3">
+              <div className="w-12 h-12 rounded-full bg-[#f5a623]/10 text-[#835500] flex items-center justify-center">
+                <span className="material-symbols-outlined text-[24px]">folder_open</span>
+              </div>
+              <div>
+                <p className="text-xs font-bold text-[#1a1c1d]">Aucun document en base de données</p>
+                <p className="text-[11px] text-[#524534] mt-0.5">
+                  Déposez un dossier de prêt immobilier dans l'onglet Upload.
+                </p>
+              </div>
+              {onNavigateToUpload && (
+                <button
+                  onClick={onNavigateToUpload}
+                  className="px-4 py-2 bg-[#1a1c1d] text-white rounded-xl text-xs font-bold hover:bg-[#835500] transition-colors cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-[16px]">upload_file</span>
+                  <span>Déposer un Dossier</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-[#f3f3f4]">
+                  <tr>
+                    <th className="px-5 py-3 text-[11px] font-bold text-[#524534] uppercase tracking-wider">
+                      ID DB
+                    </th>
+                    <th className="px-5 py-3 text-[11px] font-bold text-[#524534] uppercase tracking-wider">
+                      Nom du Document (Filename)
+                    </th>
+                    <th className="px-5 py-3 text-[11px] font-bold text-[#524534] uppercase tracking-wider">
+                      Statut
+                    </th>
+                    <th className="px-5 py-3 text-[11px] font-bold text-[#524534] uppercase tracking-wider">
+                      Date
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[#e2e2e3]">
+                  {recentDossiers.map((dossier) => (
+                    <tr
+                      key={dossier.id}
+                      onClick={() => onSelectDossier(dossier)}
+                      className="hover:bg-[#f3f3f4] transition-colors cursor-pointer group"
+                    >
+                      <td className="px-5 py-4 text-xs font-bold text-[#835500] group-hover:underline">
+                        #{dossier.backendId || dossier.id.replace("#DOC-", "")}
+                      </td>
+                      <td className="px-5 py-4 text-xs font-semibold text-[#1a1c1d] group-hover:text-[#835500]">
+                        <div className="flex items-center gap-2">
+                          <span className="material-symbols-outlined text-[16px] text-[#835500]">description</span>
+                          <span>{dossier.filename || dossier.borrowerName}</span>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        {dossier.status === "VALIDATED" && (
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase tracking-wider">
+                            DONE
+                          </span>
+                        )}
+                        {dossier.status === "PENDING REVIEW" && (
+                          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase tracking-wider">
+                            PENDING
+                          </span>
+                        )}
+                        {dossier.status === "EXTRACTED" && (
+                          <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold uppercase tracking-wider">
+                            EXTRAIT
+                          </span>
+                        )}
+                        {dossier.status === "OCR IN PROGRESS" && (
+                          <span className="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold uppercase tracking-wider animate-pulse">
+                            PROCESSING...
+                          </span>
+                        )}
+                        {dossier.status === "CRITICAL ERROR" && (
+                          <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold uppercase tracking-wider">
+                            FAILED
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-xs text-[#524534]">
+                        {dossier.dateProcessed}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* Processing Pipeline Overview (1 Column) */}
@@ -259,7 +291,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Statistiques Pipeline DB
             </h4>
             <p className="text-xs text-[#524534] mt-0.5">
-              Source: Document API (<code className="text-[10px]">/statistics</code>)
+              Vue d'ensemble du traitement documentaire
             </p>
           </div>
 
@@ -301,29 +333,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* System Status Banner */}
-      <div className="bento-card p-4 rounded-2xl bg-[#f3f3f4] flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-l-4 border-[#835500] shadow-2xs">
-        <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-[#f5a623]/20 flex items-center justify-center text-[#835500] shrink-0">
-            <span className="material-symbols-outlined">analytics</span>
-          </div>
-          <div>
-            <p className="text-sm font-bold text-[#1a1c1d]">
-              Statistiques API Connectées (<code className="text-xs bg-white px-1 py-0.5 rounded border border-[#d7c3ae]">GET /statistics</code>)
-            </p>
-            <p className="text-xs text-[#524534]">
-              Les compteurs s'actualisent automatiquement à chaque événement WebSocket PostgreSQL.
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={onOpenReleaseNotes}
-          className="px-5 py-2.5 bg-[#1a1c1d] text-white rounded-xl text-xs font-bold hover:bg-[#2f3132] transition-all shrink-0 cursor-pointer shadow-2xs"
-        >
-          Examiner les Notes de Version
-        </button>
       </div>
     </div>
   );

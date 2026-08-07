@@ -35,12 +35,8 @@ def get_document_by_path(session: Session, absolute_path: str) -> DocumentRecord
 
 
 def insert_document_record(session: Session, filename: str, absolute_path: str) -> tuple[DocumentRecord, bool]:
-    action: Literal["inserted", "duplicate", "reactivated"]
     existing = get_document_by_path(session, absolute_path)
     if existing is not None:
-        if existing.is_active:
-            return existing, False
-
         existing.filename = filename
         existing.is_active = True
         existing.status = DocumentStatus.pending.value
@@ -65,9 +61,6 @@ def insert_document_record(session: Session, filename: str, absolute_path: str) 
         session.rollback()
         existing = get_document_by_path(session, absolute_path)
         if existing is not None:
-            if existing.is_active:
-                return existing, False
-
             existing.filename = filename
             existing.is_active = True
             existing.status = DocumentStatus.pending.value

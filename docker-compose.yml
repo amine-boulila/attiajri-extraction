@@ -168,6 +168,7 @@ services:
   # BACKEND — document_service (FastAPI REST + WebSocket)
   # ===========================================================================
   backend:
+    image: ${DOCKER_HUB_USER:-attijari}/attijari-backend:${IMAGE_TAG:-latest}
     build:
       context: ./document_service
       # context: the directory sent to the Docker daemon as the build context.
@@ -248,6 +249,7 @@ services:
   # WATCHER — PDF folder monitor + Redis job producer
   # ===========================================================================
   watcher:
+    image: ${DOCKER_HUB_USER:-attijari}/attijari-watcher:${IMAGE_TAG:-latest}
     build:
       context: ./watcher
       dockerfile: Dockerfile
@@ -312,6 +314,7 @@ services:
   # WORKER — OCR + Ollama processing + PostgreSQL result writer
   # ===========================================================================
   worker:
+    image: ${DOCKER_HUB_USER:-attijari}/attijari-worker:${IMAGE_TAG:-latest}
     build:
       # IMPORTANT: build context is the REPOSITORY ROOT, not worker/.
       # This is required because the Dockerfile COPYs both worker/ and pipeline/.
@@ -402,6 +405,7 @@ services:
   # FRONTEND — Vite + Express dev server
   # ===========================================================================
   frontend:
+    image: ${DOCKER_HUB_USER:-attijari}/attijari-frontend:${IMAGE_TAG:-latest}
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -412,6 +416,8 @@ services:
     # STEP 6 — ENVIRONMENT VARIABLES (frontend)
     environment:
       NODE_ENV: development
+      BACKEND_URL: http://backend:8001
+      BACKEND_WS_URL: ws://backend:8001
       # GEMINI_API_KEY is read from frontend/.env via env_file below.
       # It is not listed here to avoid committing secrets.
 
@@ -427,13 +433,11 @@ services:
       - ./frontend:/app
 
       # Anonymous volume trick for node_modules:
-      # The bind mount above would overlay /app entirely, hiding the
-      # node_modules installed inside the image. This anonymous volume
-      # at /app/node_modules "shadows" that path, keeping the container's
-      # node_modules intact even though /app is bind-mounted.
-      # Without this, the container would look for node_modules on the host
-      # (which may be missing, Windows-incompatible, or have wrong binaries).
       - /app/node_modules
+
+      # Shared PDF directory mount so frontend can serve incoming PDFs at /pdf-serve
+      - ./watcher/incoming:/app/incoming
+      - ./watcher/incoming:/watcher/incoming
 
     ports:
       - "3000:3000"
@@ -441,6 +445,9 @@ services:
 
     networks:
       - attijari_network
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
     # STEP 9 — STARTUP ORDER (frontend)
     # Frontend waits until the backend container has started.

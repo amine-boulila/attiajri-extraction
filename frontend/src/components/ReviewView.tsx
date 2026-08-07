@@ -3,7 +3,7 @@ import { Dossier, backendDocumentToDossier, BackendDocument } from "../types";
 import { fetchBackendDocumentById, updateBackendDocument } from "../services/documentApi";
 
 interface ReviewViewProps {
-  dossier: Dossier;
+  dossier: Dossier | null;
   onUpdateDossier: (updated: Dossier) => void;
   onBackToDocuments: () => void;
 }
@@ -13,6 +13,27 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   onUpdateDossier,
   onBackToDocuments,
 }) => {
+  if (!initialDossier) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[420px] bg-white border border-[#d7c3ae]/80 rounded-3xl p-12 shadow-sm text-center">
+        <div className="w-12 h-12 rounded-full bg-[#f5a623]/10 text-[#835500] flex items-center justify-center mb-4">
+          <span className="material-symbols-outlined text-[26px]">description</span>
+        </div>
+        <h3 className="font-display text-lg font-bold text-[#1a1c1d]">Aucun document sélectionné</h3>
+        <p className="text-xs text-[#524534] mt-1 mb-6 max-w-sm">
+          Veuillez sélectionner un document dans la liste pour consulter les données d'extraction OCR.
+        </p>
+        <button
+          onClick={onBackToDocuments}
+          className="brand-gradient text-white font-bold py-2.5 px-5 rounded-xl text-xs flex items-center gap-2 shadow-sm hover:brightness-95 cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+          <span>Retour à l'Historique</span>
+        </button>
+      </div>
+    );
+  }
+
   const [dossier, setDossier] = useState<Dossier>(initialDossier);
   const [rawDoc, setRawDoc] = useState<BackendDocument | null>(null);
 
@@ -180,9 +201,6 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               <h3 className="font-display text-sm font-bold text-[#1a1c1d]">
                 Examen Document #{dossier.backendId || dossier.id}
               </h3>
-              <span className="text-[10px] font-mono bg-[#f5a623]/20 text-[#835500] px-2 py-0.5 rounded font-bold">
-                GET /documents/{dossier.backendId || 9}
-              </span>
             </div>
             <p className="text-[11px] text-[#524534] font-semibold">{filenameDisplay}</p>
           </div>

@@ -33,6 +33,42 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.document_connection_manager = connection_manager
+
+        # Ensure PostgreSQL LISTEN/NOTIFY trigger exists on documents table
+        try:
+            from sqlalchemy import text
+            from app.db.session import get_session_factory
+            sf = get_session_factory()
+            with sf() as session:
+                session.execute(text("""
+                    CREATE OR REPLACE FUNCTION notify_document_change()
+                    RETURNS trigger AS $$
+                    DECLARE
+                        payload json;
+                        doc_id bigint;
+                    BEGIN
+                        IF (TG_OP = 'UPDATE' AND NEW IS NOT DISTINCT FROM OLD) THEN
+                            RETURN NULL;
+                        END IF;
+                        IF (TG_OP = 'DELETE') THEN doc_id := OLD.id; ELSE doc_id := NEW.id; END IF;
+                        payload := json_build_object('operation', TG_OP, 'table', TG_TABLE_NAME, 'id', doc_id);
+                        PERFORM pg_notify('document_events', payload::text);
+                        RETURN NULL;
+                    END;
+                    $$ LANGUAGE plpgsql;
+
+                    DROP TRIGGER IF EXISTS trigger_document_change ON documents;
+
+                    CREATE TRIGGER trigger_document_change
+                    AFTER INSERT OR UPDATE OR DELETE ON documents
+                    FOR EACH ROW
+                    EXECUTE FUNCTION notify_document_change();
+                """))
+                session.commit()
+                logger.info("PostgreSQL document_events trigger verified/created successfully.")
+        except Exception as err:
+            logger.warning("Could not auto-create document_events trigger: %s", err)
+
         listener_task = asyncio.create_task(
             event_listener.run(connection_manager),
             name="document-event-listener",

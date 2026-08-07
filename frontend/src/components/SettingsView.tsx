@@ -7,9 +7,9 @@ interface SettingsViewProps {
 }
 
 const PRESET_AVATARS = [
+  "https://media.licdn.com/dms/image/v2/D4E03AQF8BEpdUWjbSQ/profile-displayphoto-shrink_800_800/profile-displayphoto-shrink_800_800/0/1730918701211?e=1787788800&v=beta&t=kMu79VRNrqFP7JH-H8GUOnyVemNrzL_EHGWYJIjOA7c",
   "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=150",
   "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150",
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150",
   "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150",
 ];
 
@@ -179,7 +179,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="text"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              placeholder="ex: Mansouri"
+              placeholder="ex: Boulila"
               className="w-full bg-[#f3f3f4] border border-[#d7c3ae] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#1a1c1d] focus:outline-none focus:ring-2 focus:ring-[#835500]/20 focus:border-[#835500]"
             />
           </div>
@@ -193,7 +193,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             type="text"
             value={job}
             onChange={(e) => setJob(e.target.value)}
-            placeholder="ex: Senior Risk Analyst"
+            placeholder="ex: Ai Intern"
             className="w-full bg-[#f3f3f4] border border-[#d7c3ae] rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[#1a1c1d] focus:outline-none focus:ring-2 focus:ring-[#835500]/20 focus:border-[#835500]"
           />
         </div>

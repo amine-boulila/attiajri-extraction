@@ -48,7 +48,6 @@ COPY --from=deps /app/node_modules ./node_modules
 # This does NOT publish the port — that is done in docker-compose.
 EXPOSE 3000
 
-# tsx is a TypeScript runner (like ts-node but faster).
-# server.ts starts Express on port 3000 and loads Vite as middleware,
+# tsx starts Express on port 3000 and loads Vite as middleware,
 # giving you HMR (Hot Module Replacement) without a separate build step.
-CMD ["node_modules/.bin/tsx", "server.ts"]
+CMD ["npm", "start"]

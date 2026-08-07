@@ -3,6 +3,7 @@ import { Dossier, BackendDocumentStatus } from "../types";
 
 interface HistoryViewProps {
   dossiers: Dossier[];
+  isLoading?: boolean;
   onSelectDossier: (dossier: Dossier) => void;
   onNewExtraction: () => void;
   searchQuery: string;
@@ -15,6 +16,7 @@ interface HistoryViewProps {
 
 export const HistoryView: React.FC<HistoryViewProps> = ({
   dossiers,
+  isLoading = false,
   onSelectDossier,
   onNewExtraction,
   searchQuery,
@@ -79,7 +81,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             Dossier History
           </h2>
           <p className="text-sm text-[#524534] mt-0.5">
-            Filtres & recherche backend en direct (<code className="text-xs font-mono text-[#835500]">GET /documents?filename=...&status=...</code>).
+            Historique et suivi des dossiers d'analyse documentaire.
           </p>
         </div>
 
@@ -186,7 +188,19 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e2e2e3]">
-              {displayDossiers.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center">
+                    <div className="flex flex-col items-center justify-center space-y-3">
+                      <div className="relative w-10 h-10 flex items-center justify-center">
+                        <div className="absolute inset-0 rounded-full border-4 border-[#f5a623]/20 border-t-[#835500] animate-spin" />
+                        <span className="material-symbols-outlined text-[#835500] text-[18px]">sync</span>
+                      </div>
+                      <p className="text-xs font-bold text-[#1a1c1d]">Chargement des documents depuis PostgreSQL...</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : displayDossiers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-12 text-xs text-[#524534]">
                     Aucun document correspondant trouvé ({searchQuery ? `recherche: "${searchQuery}"` : "aucun résultat"}).

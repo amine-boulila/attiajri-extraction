@@ -115,6 +115,18 @@ class WatcherService:
         self._worker_thread.start()
         self._logger.info("Watching folder %s", self._settings.watch_folder)
 
+        # Initial scan of existing PDF files in watch_folder
+        self._scan_existing_files()
+
+    def _scan_existing_files(self) -> None:
+        try:
+            for pdf_file in self._settings.watch_folder.glob("*.pdf"):
+                if pdf_file.is_file():
+                    self._logger.info("Startup scan found PDF file: %s", pdf_file)
+                    self.enqueue_path(pdf_file)
+        except Exception:
+            self._logger.exception("Error during initial directory scan")
+
     def stop(self) -> None:
         self._stop_event.set()
         self._observer.stop()

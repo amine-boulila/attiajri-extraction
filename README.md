@@ -116,7 +116,16 @@ Before running the application, ensure the following are installed:
 4. **Process Documents**:
    Simply drop any PDF file into `./watcher/incoming/`. The watcher will detect it, store a pending record in Postgres, queue it in Redis, and the worker will process it automatically!
 
+5. **Push Images to Docker Hub**:
+   Set `DOCKER_HUB_USER=your_username` in `.env`, build, and push:
+   ```bash
+   docker login
+   docker compose build
+   docker compose push
+   ```
+
 For full Docker details and maintenance commands, check [DOCKER_GUIDE.md](file:///d:/studies/attijari/attijari-extraction/DOCKER_GUIDE.md).
+
 
 ---
 

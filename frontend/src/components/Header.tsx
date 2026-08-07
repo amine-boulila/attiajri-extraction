@@ -9,6 +9,8 @@ interface HeaderProps {
   onMarkAllRead: () => void;
   onClearNotifications: () => void;
   onSelectNotificationDoc?: (docId: number) => void;
+  isSidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -19,6 +21,8 @@ export const Header: React.FC<HeaderProps> = ({
   onMarkAllRead,
   onClearNotifications,
   onSelectNotificationDoc,
+  isSidebarOpen = true,
+  onToggleSidebar,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -44,10 +48,26 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="fixed top-0 right-0 w-[calc(100%-260px)] h-16 bg-[#f9f9fa]/80 backdrop-blur-md border-b border-[#d7c3ae]/60 z-40 px-6 flex items-center justify-between shadow-2xs">
-      {/* Global Search Bar */}
-      <div className="flex-1 max-w-md">
-        <div className="relative group">
+    <header
+      className={`fixed top-0 right-0 h-16 bg-[#f9f9fa]/80 backdrop-blur-md border-b border-[#d7c3ae]/60 z-40 px-6 flex items-center justify-between shadow-2xs transition-all duration-300 ease-in-out ${
+        isSidebarOpen ? "w-[calc(100%-260px)]" : "w-full"
+      }`}
+    >
+      {/* Sidebar Toggle + Global Search Bar */}
+      <div className="flex items-center gap-3 flex-1 max-w-lg">
+        {onToggleSidebar && (
+          <button
+            onClick={onToggleSidebar}
+            className="p-2 text-[#524534] hover:text-[#1a1c1d] hover:bg-[#e2e2e3]/60 rounded-xl transition-colors cursor-pointer shrink-0"
+            title={isSidebarOpen ? "Masquer le menu latéral" : "Afficher le menu latéral"}
+          >
+            <span className="material-symbols-outlined text-[22px]">
+              {isSidebarOpen ? "menu_open" : "menu"}
+            </span>
+          </button>
+        )}
+
+        <div className="relative group flex-1">
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#857462] group-focus-within:text-[#835500] transition-colors text-[20px]">
             search
           </span>

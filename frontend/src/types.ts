@@ -57,15 +57,22 @@ export interface UserProfile {
 
 export const DEFAULT_USER_PROFILE: UserProfile = {
   firstName: "Amine",
-  lastName: "Mansouri",
-  job: "Senior Risk Analyst",
-  avatarUrl: "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=150",
+  lastName: "Boulila",
+  job: "Ai Intern",
+  avatarUrl:
+    "https://media.licdn.com/dms/image/v2/D4E03AQF8BEpdUWjbSQ/profile-displayphoto-shrink_800_800/profile-displayphoto-shrink_800_800/0/1730918701211?e=1787788800&v=beta&t=kMu79VRNrqFP7JH-H8GUOnyVemNrzL_EHGWYJIjOA7c",
 };
 
 export function getUserProfileFromStorage(): UserProfile {
   try {
     const data = localStorage.getItem("attijari_user_profile");
-    if (data) return JSON.parse(data);
+    if (data) {
+      const parsed = JSON.parse(data);
+      if (parsed.lastName === "Mansouri") {
+        return DEFAULT_USER_PROFILE;
+      }
+      return parsed;
+    }
   } catch {
     // fallback
   }
